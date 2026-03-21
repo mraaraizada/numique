@@ -20,6 +20,18 @@ See `HYBRID_DEPLOYMENT.md` for complete step-by-step guide.
 
 ## 🚀 Local Development
 
+### Install Dependencies
+
+**For deployment (no pygame):**
+```bash
+pip install -r requirements.txt
+```
+
+**For local development with pygame interface:**
+```bash
+pip install -r requirements-local.txt
+```
+
 ### Start Backend (Terminal 1)
 ```bash
 python backend_api.py

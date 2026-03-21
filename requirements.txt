@@ -1,6 +1,5 @@
 numpy
-opencv-python
-pygame
+opencv-python-headless
 tensorflow
 keras
 flask
