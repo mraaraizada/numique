@@ -183,4 +183,9 @@ if __name__ == '__main__':
     print("✓ Server starting on port 5000...")
     print("="*60 + "\n")
     
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    # Use production settings on Render, development locally
+    import os
+    port = int(os.environ.get('PORT', 5000))
+    debug = os.environ.get('RENDER') is None  # Debug only if not on Render
+    
+    app.run(debug=debug, host='0.0.0.0', port=port)
