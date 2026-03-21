@@ -32,14 +32,31 @@ def home():
 print("="*60)
 print("Loading model...")
 try:
-    MODEL = tf.keras.models.load_model('bestmodel.h5', compile=False)
+    # Try loading with compile=False and custom options for compatibility
+    MODEL = tf.keras.models.load_model(
+        'bestmodel.h5', 
+        compile=False,
+        safe_mode=False  # Disable safe mode for older models
+    )
     print("✓ Model loaded successfully!")
     print(f"  Input: {MODEL.input_shape}")
     print(f"  Output: {MODEL.output_shape}")
     print(f"  Parameters: {MODEL.count_params():,}")
 except Exception as e:
-    print(f"✗ Error: {e}")
-    MODEL = None
+    print(f"⚠ Warning loading .h5 model: {e}")
+    print("Trying alternative loading method...")
+    try:
+        # Try loading .keras format if available
+        MODEL = tf.keras.models.load_model('bestmodel.keras', compile=False)
+        print("✓ Model loaded successfully from .keras file!")
+        print(f"  Input: {MODEL.input_shape}")
+        print(f"  Output: {MODEL.output_shape}")
+        print(f"  Parameters: {MODEL.count_params():,}")
+    except Exception as e2:
+        print(f"✗ Error: Could not load model")
+        print(f"  .h5 error: {e}")
+        print(f"  .keras error: {e2}")
+        MODEL = None
 print("="*60)
 
 @app.route('/api/health', methods=['GET'])
