@@ -15,6 +15,19 @@ import cv2
 app = Flask(__name__)
 CORS(app)
 
+@app.route('/')
+def home():
+    return jsonify({
+        'name': 'Handwritten Digit Recognition API',
+        'version': '1.0',
+        'status': 'running',
+        'endpoints': {
+            'health': '/api/health',
+            'predict': '/api/predict',
+            'model_info': '/api/model-info'
+        }
+    })
+
 # Load model
 print("="*60)
 print("Loading model...")
