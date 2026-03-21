@@ -31,46 +31,65 @@ def home():
 # Load model
 print("="*60)
 print("Loading model...")
+MODEL = None
+
+# Try .keras format first (newer, more compatible)
 try:
-    # Try loading with compile=False and custom options for compatibility
-    MODEL = tf.keras.models.load_model(
-        'bestmodel.h5', 
-        compile=False,
-        safe_mode=False  # Disable safe mode for older models
-    )
-    print("✓ Model loaded successfully!")
+    MODEL = tf.keras.models.load_model('bestmodel.keras', compile=False)
+    print("✓ Model loaded successfully from bestmodel.keras!")
     print(f"  Input: {MODEL.input_shape}")
     print(f"  Output: {MODEL.output_shape}")
     print(f"  Parameters: {MODEL.count_params():,}")
 except Exception as e:
-    print(f"⚠ Warning loading .h5 model: {e}")
-    print("Trying alternative loading method...")
+    print(f"⚠ Could not load .keras format: {e}")
+    print("Trying .h5 format...")
+    
+    # Fallback to .h5 format
     try:
-        # Try loading .keras format if available
-        MODEL = tf.keras.models.load_model('bestmodel.keras', compile=False)
-        print("✓ Model loaded successfully from .keras file!")
+        MODEL = tf.keras.models.load_model(
+            'bestmodel.h5', 
+            compile=False,
+            safe_mode=False
+        )
+        print("✓ Model loaded successfully from bestmodel.h5!")
         print(f"  Input: {MODEL.input_shape}")
         print(f"  Output: {MODEL.output_shape}")
         print(f"  Parameters: {MODEL.count_params():,}")
     except Exception as e2:
-        print(f"✗ Error: Could not load model")
-        print(f"  .h5 error: {e}")
-        print(f"  .keras error: {e2}")
+        print(f"✗ Error: Could not load model from any format")
+        print(f"  .keras error: {e}")
+        print(f"  .h5 error: {e2}")
         MODEL = None
+
 print("="*60)
 
 @app.route('/api/health', methods=['GET'])
 def health():
+    model_status = MODEL is not None
+    if model_status:
+        try:
+            # Quick test to ensure model is actually usable
+            test_input = np.zeros((1, 28, 28, 1), dtype=np.float32)
+            MODEL.predict(test_input, verbose=0)
+            model_working = True
+        except Exception as e:
+            model_working = False
+            print(f"Model health check failed: {e}")
+    else:
+        model_working = False
+    
     return jsonify({
-        'status': 'healthy',
-        'model_loaded': MODEL is not None
+        'status': 'healthy' if model_status and model_working else 'degraded',
+        'model_loaded': model_status,
+        'model_working': model_working
     })
 
 @app.route('/api/predict', methods=['POST'])
 def predict():
     try:
         if MODEL is None:
-            return jsonify({'error': 'Model not loaded'}), 500
+            print("❌ ERROR: Model not loaded")
+            return jsonify({'error': 'Model not loaded. Please check server logs.'}), 500
         
         print("\n" + "="*60)
         print("📥 NEW PREDICTION REQUEST")
@@ -184,22 +203,35 @@ def predict():
         })
     
     except Exception as e:
-        print(f"\n❌ ERROR: {e}")
+        error_msg = str(e)
+        print(f"\n❌ ERROR: {error_msg}")
         import traceback
         traceback.print_exc()
         print("="*60 + "\n")
-        return jsonify({'error': str(e)}), 400
+        return jsonify({
+            'error': f'Prediction failed: {error_msg}',
+            'details': 'Check server logs for more information'
+        }), 500
 
 @app.route('/api/model-info', methods=['GET'])
 def model_info():
     if MODEL is None:
-        return jsonify({'error': 'Model not loaded'}), 500
-    return jsonify({
-        'input_shape': str(MODEL.input_shape),
-        'output_shape': str(MODEL.output_shape),
-        'total_params': int(MODEL.count_params()),
-        'layers': len(MODEL.layers)
-    })
+        return jsonify({
+            'error': 'Model not loaded',
+            'message': 'The model failed to load. Check server logs for details.'
+        }), 500
+    try:
+        return jsonify({
+            'input_shape': str(MODEL.input_shape),
+            'output_shape': str(MODEL.output_shape),
+            'total_params': int(MODEL.count_params()),
+            'layers': len(MODEL.layers)
+        })
+    except Exception as e:
+        return jsonify({
+            'error': 'Model info unavailable',
+            'message': str(e)
+        }), 500
 
 if __name__ == '__main__':
     print("\n" + "="*60)
