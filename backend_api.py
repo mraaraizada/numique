@@ -1,0 +1,186 @@
+"""
+Final Fixed Backend API for Handwritten Digit Recognition
+Complete rebuild with proper MNIST-style preprocessing
+"""
+
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+import tensorflow as tf
+import numpy as np
+from PIL import Image
+import base64
+import io
+import cv2
+
+app = Flask(__name__)
+CORS(app)
+
+# Load model
+print("="*60)
+print("Loading model...")
+try:
+    MODEL = tf.keras.models.load_model('bestmodel.h5', compile=False)
+    print("✓ Model loaded successfully!")
+    print(f"  Input: {MODEL.input_shape}")
+    print(f"  Output: {MODEL.output_shape}")
+    print(f"  Parameters: {MODEL.count_params():,}")
+except Exception as e:
+    print(f"✗ Error: {e}")
+    MODEL = None
+print("="*60)
+
+@app.route('/api/health', methods=['GET'])
+def health():
+    return jsonify({
+        'status': 'healthy',
+        'model_loaded': MODEL is not None
+    })
+
+@app.route('/api/predict', methods=['POST'])
+def predict():
+    try:
+        if MODEL is None:
+            return jsonify({'error': 'Model not loaded'}), 500
+        
+        print("\n" + "="*60)
+        print("📥 NEW PREDICTION REQUEST")
+        
+        # Get image data
+        data = request.get_json()
+        if not data or 'image' not in data:
+            return jsonify({'error': 'No image data'}), 400
+        
+        image_data = data['image']
+        if 'base64,' in image_data:
+            image_data = image_data.split('base64,')[1]
+        
+        # Decode image
+        image_bytes = base64.b64decode(image_data)
+        image = Image.open(io.BytesIO(image_bytes))
+        print(f"1. Received: {image.size} pixels, {image.mode} mode")
+        
+        # Handle RGBA -> RGB with white background
+        if image.mode == 'RGBA':
+            bg = Image.new('RGB', image.size, (255, 255, 255))
+            bg.paste(image, mask=image.split()[3])
+            image = bg
+            print("2. Converted RGBA to RGB")
+        
+        # Convert to grayscale
+        image = image.convert('L')
+        img_array = np.array(image, dtype=np.float32)
+        print(f"3. Grayscale: range [{img_array.min():.0f}, {img_array.max():.0f}], mean {img_array.mean():.1f}")
+        
+        # Invert colors (canvas: black on white, MNIST: white on black)
+        if img_array.mean() > 127:
+            img_array = 255 - img_array
+            print("4. Inverted colors (white bg → black bg)")
+        
+        # Find bounding box and crop to content
+        threshold_for_bbox = 30
+        rows = np.any(img_array > threshold_for_bbox, axis=1)
+        cols = np.any(img_array > threshold_for_bbox, axis=0)
+        
+        if rows.any() and cols.any():
+            rmin, rmax = np.where(rows)[0][[0, -1]]
+            cmin, cmax = np.where(cols)[0][[0, -1]]
+            
+            # Add margin
+            margin = 20
+            rmin = max(0, rmin - margin)
+            rmax = min(img_array.shape[0], rmax + margin)
+            cmin = max(0, cmin - margin)
+            cmax = min(img_array.shape[1], cmax + margin)
+            
+            img_array = img_array[rmin:rmax, cmin:cmax]
+            print(f"5. Cropped to content: {img_array.shape}")
+        else:
+            print("5. No content detected, using full image")
+        
+        # Make square by padding to maintain aspect ratio
+        h, w = img_array.shape
+        if h > w:
+            pad_left = (h - w) // 2
+            pad_right = h - w - pad_left
+            img_array = np.pad(img_array, ((0, 0), (pad_left, pad_right)), 'constant', constant_values=0)
+        elif w > h:
+            pad_top = (w - h) // 2
+            pad_bottom = w - h - pad_top
+            img_array = np.pad(img_array, ((pad_top, pad_bottom), (0, 0)), 'constant', constant_values=0)
+        print(f"6. Made square: {img_array.shape}")
+        
+        # Resize to 20x20 (leaving room for padding)
+        img_resized = cv2.resize(img_array, (20, 20), interpolation=cv2.INTER_AREA)
+        print(f"7. Resized to 20x20")
+        
+        # Add padding to make 28x28 (4 pixels on each side)
+        img_padded = np.pad(img_resized, ((4, 4), (4, 4)), 'constant', constant_values=0)
+        print(f"8. Padded to 28x28")
+        
+        # Normalize to [0, 1]
+        img_normalized = img_padded / 255.0
+        print(f"9. Normalized: range [{img_normalized.min():.3f}, {img_normalized.max():.3f}]")
+        
+        # Reshape for model (1, 28, 28, 1)
+        img_input = img_normalized.reshape(1, 28, 28, 1)
+        
+        # Save debug image
+        try:
+            debug_img = (img_padded).astype(np.uint8)
+            Image.fromarray(debug_img).save('debug_final.png')
+            print("10. Saved debug image: debug_final.png")
+        except:
+            pass
+        
+        # Predict
+        print("11. Running inference...")
+        predictions = MODEL.predict(img_input, verbose=0)
+        
+        predicted = int(np.argmax(predictions[0]))
+        confidence = float(predictions[0][predicted] * 100)
+        probs = predictions[0].tolist()
+        
+        print(f"\n✅ RESULT: Digit {predicted} with {confidence:.1f}% confidence")
+        print(f"   Top 3 predictions:")
+        top3 = np.argsort(predictions[0])[-3:][::-1]
+        for idx in top3:
+            print(f"     {idx}: {predictions[0][idx]*100:.1f}%")
+        print("="*60 + "\n")
+        
+        return jsonify({
+            'predicted': predicted,
+            'confidence': round(confidence, 1),
+            'probs': [round(p, 4) for p in probs]
+        })
+    
+    except Exception as e:
+        print(f"\n❌ ERROR: {e}")
+        import traceback
+        traceback.print_exc()
+        print("="*60 + "\n")
+        return jsonify({'error': str(e)}), 400
+
+@app.route('/api/model-info', methods=['GET'])
+def model_info():
+    if MODEL is None:
+        return jsonify({'error': 'Model not loaded'}), 500
+    return jsonify({
+        'input_shape': str(MODEL.input_shape),
+        'output_shape': str(MODEL.output_shape),
+        'total_params': int(MODEL.count_params()),
+        'layers': len(MODEL.layers)
+    })
+
+if __name__ == '__main__':
+    print("\n" + "="*60)
+    print("🚀 HANDWRITTEN DIGIT RECOGNITION API")
+    print("="*60)
+    print("📍 Endpoints:")
+    print("   • Health:  http://localhost:5000/api/health")
+    print("   • Predict: http://localhost:5000/api/predict")
+    print("   • Info:    http://localhost:5000/api/model-info")
+    print("="*60)
+    print("✓ Server starting on port 5000...")
+    print("="*60 + "\n")
+    
+    app.run(debug=True, host='0.0.0.0', port=5000)

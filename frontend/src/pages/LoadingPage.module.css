@@ -1,0 +1,136 @@
+.root {
+  position: fixed;
+  inset: 0;
+  background: #070e1a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  transition: opacity 0.6s ease;
+}
+
+.fadeOut {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.inner {
+  width: 460px;
+  max-width: 90vw;
+  animation: fadeIn 0.4s ease forwards;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.brandName {
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--text-primary);
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.brandVersion {
+  font-size: 0.72rem;
+  color: var(--accent-cyan);
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: 0.1em;
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin-bottom: 28px;
+}
+
+.logContainer {
+  min-height: 180px;
+}
+
+.initLabel {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.logLines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.logLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: 'IBM Plex Mono', 'Fira Code', monospace;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  animation: fadeIn 0.25s ease forwards;
+}
+
+.logLineCurrent {
+  color: var(--text-primary);
+}
+
+.logLineReady {
+  color: var(--accent-cyan);
+  font-weight: 600;
+}
+
+.prompt {
+  color: var(--accent-cyan);
+  opacity: 0.6;
+  flex-shrink: 0;
+}
+
+.cursor {
+  display: inline-block;
+  width: 8px;
+  height: 14px;
+  background: var(--accent-cyan);
+  opacity: 0.8;
+  animation: blink 0.9s step-end infinite;
+  vertical-align: middle;
+  border-radius: 1px;
+  margin-left: 12px;
+}
+
+.progressWrap {
+  margin-top: 36px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progressBar {
+  height: 100%;
+  background: var(--accent-cyan);
+  transition: width 0.35s ease;
+  box-shadow: 0 0 6px rgba(0, 212, 255, 0.5);
+}
+
+.progressMeta {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.progressLabel {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  letter-spacing: 0.08em;
+}

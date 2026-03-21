@@ -1,0 +1,8 @@
+__pycache__
+*.pyc
+.env
+node_modules
+.vscode
+debug_final.png
+model_training.ipynb
+train_model_proper.py

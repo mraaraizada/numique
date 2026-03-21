@@ -1,0 +1,8 @@
+numpy
+opencv-python
+pygame
+tensorflow
+keras
+flask
+flask-cors
+pillow

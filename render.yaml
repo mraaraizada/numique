@@ -1,0 +1,26 @@
+services:
+  # Backend API
+  - type: web
+    name: digit-recognition-api
+    env: python
+    region: oregon
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python backend_api.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.0
+      - key: PORT
+        value: 5000
+    
+  # Frontend Static Site
+  - type: web
+    name: digit-recognition-frontend
+    env: static
+    region: oregon
+    plan: free
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: frontend/dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://digit-recognition-api.onrender.com
