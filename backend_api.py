@@ -33,8 +33,12 @@ print("="*60)
 print("Loading model...")
 MODEL = None
 
-# Try .keras format first (newer, more compatible)
+# Try different loading strategies
+import os
+
+# Strategy 1: Try .keras format with custom object scope
 try:
+    print("Attempting to load bestmodel.keras...")
     MODEL = tf.keras.models.load_model('bestmodel.keras', compile=False)
     print("✓ Model loaded successfully from bestmodel.keras!")
     print(f"  Input: {MODEL.input_shape}")
@@ -42,23 +46,45 @@ try:
     print(f"  Parameters: {MODEL.count_params():,}")
 except Exception as e:
     print(f"⚠ Could not load .keras format: {e}")
-    print("Trying .h5 format...")
     
-    # Fallback to .h5 format
+    # Strategy 2: Try .h5 format with legacy support
     try:
-        MODEL = tf.keras.models.load_model(
-            'bestmodel.h5', 
-            compile=False,
-            safe_mode=False
-        )
+        print("Attempting to load bestmodel.h5...")
+        import h5py
+        MODEL = tf.keras.models.load_model('bestmodel.h5', compile=False)
         print("✓ Model loaded successfully from bestmodel.h5!")
         print(f"  Input: {MODEL.input_shape}")
         print(f"  Output: {MODEL.output_shape}")
         print(f"  Parameters: {MODEL.count_params():,}")
     except Exception as e2:
-        print(f"✗ Error: Could not load model from any format")
-        print(f"  .keras error: {e}")
-        print(f"  .h5 error: {e2}")
+        print(f"⚠ Could not load .h5 format: {e2}")
+        
+        # Strategy 3: Try loading from SavedModel directory if it exists
+        try:
+            if os.path.exists('bestmodel_savedmodel'):
+                print("Attempting to load from SavedModel directory...")
+                MODEL = tf.keras.models.load_model('bestmodel_savedmodel', compile=False)
+                print("✓ Model loaded successfully from SavedModel!")
+                print(f"  Input: {MODEL.input_shape}")
+                print(f"  Output: {MODEL.output_shape}")
+                print(f"  Parameters: {MODEL.count_params():,}")
+            else:
+                raise Exception("No SavedModel directory found")
+        except Exception as e3:
+            print(f"✗ Error: Could not load model from any format")
+            print(f"  .keras error: {e}")
+            print(f"  .h5 error: {e2}")
+            print(f"  SavedModel error: {e3}")
+            MODEL = None
+
+if MODEL is not None:
+    # Test the model works
+    try:
+        test_input = np.zeros((1, 28, 28, 1), dtype=np.float32)
+        test_output = MODEL.predict(test_input, verbose=0)
+        print(f"✓ Model test successful! Output shape: {test_output.shape}")
+    except Exception as e:
+        print(f"⚠ Model loaded but prediction test failed: {e}")
         MODEL = None
 
 print("="*60)
